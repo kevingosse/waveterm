@@ -39,9 +39,12 @@ Nothing counts as working until it has been seen working in the app.
 2. Start the dev instance with a debugging port: set `WAVELET_CDP_PORT=9333`, then `task electron:winquickdev`.
 3. Look at it: `node ops/cdp.mjs screenshot active <file.png>`, `node ops/cdp.mjs eval active "<expression>"`. Use it:
    `node ops/cdp.mjs key active <chord>` and `node ops/cdp.mjs drag active <x,y> <x,y>` send real keys and mouse
-   drags, which is how anything that is dragged gets checked (calling the model directly proves less). The
-   renderer exposes `globalStore`, `globalAtoms`, `RpcApi`, `TabRpcClient`, `WOS` and, for the most recently created
-   terminal, `window.term`.
+   drags, which is how anything that is dragged gets checked (calling the model directly proves less), and
+   `node ops/cdp.mjs type active <text>` types into the focused field. The renderer exposes `globalStore`,
+   `globalAtoms`, `RpcApi`, `TabRpcClient`, `WOS` and, for the most recently created terminal, `window.term`. Native
+   context menus cannot be driven; in a dev instance, `(await import('/frontend/app/store/global.ts'))
+   .getBlockComponentModel(blockId).viewModel.getSettingsMenuItems()` gives the items, whose `click` can be called.
+   Saving a file under `ops/` reloads a dev instance's page.
 4. For anything that affects startup or the shell, measure before and after: `node ops/measure-prompt.mjs` (a new
    terminal block in a running instance) and `node ops/measure-startup.mjs` (cold starts of a packaged build; pass
    `--app` to compare against the installed build or `app.prev`). Removing code counts: a removal has already cost
