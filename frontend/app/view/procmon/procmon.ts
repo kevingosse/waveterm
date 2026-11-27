@@ -127,6 +127,8 @@ export class ProcMonViewModel implements ViewModel {
     pickerErrorAtom = jotai.atom(null) as jotai.PrimitiveAtom<string>;
     pickerFilterAtom = jotai.atom("") as jotai.PrimitiveAtom<string>;
     pickerInputRef = React.createRef<HTMLInputElement>();
+    // the header button the metrics popover hangs from, while it is open
+    metricsAnchorAtom = jotai.atom(null) as jotai.PrimitiveAtom<HTMLElement>;
 
     disposed = false;
     watchEpoch = 0;
@@ -175,14 +177,22 @@ export class ProcMonViewModel implements ViewModel {
                 return [];
             }
             const pickerOpen = get(this.pickerOpenAtom);
-            return [
-                {
+            const buttons: IconButtonDecl[] = [];
+            if (!pickerOpen) {
+                buttons.push({
                     elemtype: "iconbutton",
-                    icon: "crosshairs",
-                    title: pickerOpen ? "Back to the charts" : "Choose another process",
-                    click: () => (pickerOpen ? this.closePicker() : this.openPicker()),
-                },
-            ];
+                    icon: "list-check",
+                    title: "Metrics",
+                    click: (e) => this.toggleMetricsPopover(e.currentTarget as HTMLElement),
+                });
+            }
+            buttons.push({
+                elemtype: "iconbutton",
+                icon: "crosshairs",
+                title: pickerOpen ? "Back to the charts" : "Choose another process",
+                click: () => (pickerOpen ? this.closePicker() : this.openPicker()),
+            });
+            return buttons;
         });
 
         this.unsubFns.push(
@@ -297,6 +307,7 @@ export class ProcMonViewModel implements ViewModel {
     }
 
     openPicker() {
+        this.closeMetricsPopover();
         globalStore.set(this.pickerFilterAtom, "");
         globalStore.set(this.pickerOpenAtom, true);
     }
@@ -393,6 +404,15 @@ export class ProcMonViewModel implements ViewModel {
         });
     }
 
+    toggleMetricsPopover(anchor: HTMLElement) {
+        const isOpen = globalStore.get(this.metricsAnchorAtom) != null;
+        globalStore.set(this.metricsAnchorAtom, isOpen ? null : anchor);
+    }
+
+    closeMetricsPopover() {
+        globalStore.set(this.metricsAnchorAtom, null);
+    }
+
     async setMetrics(metrics: MetricKey[]) {
         await this.env.rpc.SetMetaCommand(TabRpcClient, {
             oref: makeORef("block", this.blockId),
@@ -467,5 +487,6 @@ export class ProcMonViewModel implements ViewModel {
         clearTimeout(this.pickerTimer);
         this.pickerTimer = null;
         this.setTermHighlight(null);
+        this.closeMetricsPopover();
     }
 }

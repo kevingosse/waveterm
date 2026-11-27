@@ -10,6 +10,7 @@ import { useAtomValue } from "jotai";
 import * as React from "react";
 import { ProcMonMetrics, type MetricDef, type ProcMonDataItem, type ProcMonViewModel } from "./procmon";
 import { formatMetric, getByteUnit } from "./procmon-format";
+import { MetricsPopover } from "./procmon-metrics";
 import { ProcMonPicker } from "./procmon-picker";
 
 type ProcMonViewProps = {
@@ -43,6 +44,7 @@ function ProcMonCharts({ model, blockId }: ProcMonViewProps) {
     const defs = ProcMonMetrics.filter((def) => metrics.includes(def.key));
     return (
         <div className="flex flex-col w-full h-full min-h-0 overflow-hidden">
+            <MetricsPopover model={model} />
             {state == "exited" && (
                 <div className="shrink-0 flex items-center gap-3 px-2 py-1.5 mb-1 text-xs rounded bg-warning/10 border border-warning/30">
                     <i className="fa-sharp fa-solid fa-circle-stop text-warning" />
