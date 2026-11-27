@@ -8,6 +8,7 @@
 //   node ops/cdp.mjs eval <target> <expression> [--port N]
 //   node ops/cdp.mjs screenshot <target> <file.png> [--port N]
 //   node ops/cdp.mjs key <target> <chord>... [--port N]       e.g. Ctrl+Shift+ArrowLeft
+//   node ops/cdp.mjs type <target> <text> [--port N]          into the focused element, as typing would
 //   node ops/cdp.mjs drag <target> <x,y> <x,y>... [--hold]    press at the first point, move through the others
 //   node ops/cdp.mjs mouse <target> <move|click|dblclick|up> <x,y>
 //
@@ -220,6 +221,17 @@ async function main() {
                 await client.send("Input.dispatchKeyEvent", { type: "rawKeyDown", ...event });
                 await client.send("Input.dispatchKeyEvent", { type: "keyUp", ...event });
             }
+        } finally {
+            client.close();
+        }
+        return;
+    }
+    if (command === "type") {
+        // `key` sends raw key presses, which drive shortcuts but insert no text
+        const [spec, text] = rest;
+        const client = await connect(await pickTarget(spec));
+        try {
+            await client.send("Input.insertText", { text });
         } finally {
             client.close();
         }
