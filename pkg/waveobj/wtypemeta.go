@@ -76,6 +76,14 @@ type MetaTSType struct {
 
 	SysinfoType string `json:"sysinfo:type,omitempty"`
 
+	// for the process monitor: the process (its create time, in Unix ms, tells it apart from a later process given
+	// the same pid), the terminal it was picked from, and the metrics shown
+	ProcMonPid         int      `json:"procmon:pid,omitempty"`
+	ProcMonCreateTime  int64    `json:"procmon:createtime,omitempty"`
+	ProcMonName        string   `json:"procmon:name,omitempty"`
+	ProcMonTermBlockId string   `json:"procmon:termblockid,omitempty"`
+	ProcMonMetrics     []string `json:"procmon:metrics,omitempty"`
+
 	// for tabs
 	TabFlagColor        string  `json:"tab:flagcolor,omitempty"`
 	TabBackground       string  `json:"tab:background,omitempty"`
@@ -87,8 +95,8 @@ type MetaTSType struct {
 	BgActiveBorderColor string  `json:"bg:activebordercolor,omitempty"` // frame:activebordercolor
 
 	// for workspace
-	LayoutVTabBarWidth      int  `json:"layout:vtabbarwidth,omitempty"`
-	LayoutWidgetsVisible    *bool `json:"layout:widgetsvisible,omitempty"`
+	LayoutVTabBarWidth   int   `json:"layout:vtabbarwidth,omitempty"`
+	LayoutWidgetsVisible *bool `json:"layout:widgetsvisible,omitempty"`
 
 	TermClear               bool     `json:"term:*,omitempty"`
 	TermFontSize            int      `json:"term:fontsize,omitempty"`

@@ -75,6 +75,12 @@ const (
 
 	MetaKey_SysinfoType                      = "sysinfo:type"
 
+	MetaKey_ProcMonPid                       = "procmon:pid"
+	MetaKey_ProcMonCreateTime                = "procmon:createtime"
+	MetaKey_ProcMonName                      = "procmon:name"
+	MetaKey_ProcMonTermBlockId               = "procmon:termblockid"
+	MetaKey_ProcMonMetrics                   = "procmon:metrics"
+
 	MetaKey_TabFlagColor                     = "tab:flagcolor"
 	MetaKey_TabBackground                    = "tab:background"
 

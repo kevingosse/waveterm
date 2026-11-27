@@ -66,6 +66,10 @@ type WshRpcInterface interface {
 	EventUnsubAllCommand(ctx context.Context) error
 	EventReadHistoryCommand(ctx context.Context, data CommandEventReadHistoryData) ([]*wps.WaveEvent, error)
 
+	// process monitor widget (local processes only)
+	ProcMonWatchCommand(ctx context.Context, data CommandProcMonWatchData) (*ProcMonStatus, error)
+	ProcMonListCommand(ctx context.Context, data CommandProcMonListData) (*ProcMonListResponse, error)
+
 	GetTempDirCommand(ctx context.Context, data CommandGetTempDirData) (string, error)
 	WriteTempFileCommand(ctx context.Context, data CommandWriteTempFileData) (string, error)
 	SetConfigCommand(ctx context.Context, data MetaSettingsType) error
@@ -796,4 +800,63 @@ type CommandRemoteProcessListData struct {
 type CommandRemoteProcessSignalData struct {
 	Pid    int32  `json:"pid"`
 	Signal string `json:"signal"`
+}
+
+// ProcMonSample is one sample of a monitored process, published every second as a procmon event scoped to the
+// monitoring block. Cpu is a percentage of the whole machine. The last sample of a process that has gone away has
+// Exited set and no values.
+type ProcMonSample struct {
+	Ts           int64   `json:"ts"`
+	Pid          int32   `json:"pid"`
+	CreateTime   int64   `json:"createtime"`
+	Exited       bool    `json:"exited,omitempty"`
+	Cpu          float64 `json:"cpu"`
+	PrivateBytes int64   `json:"privatebytes"`
+	WorkingSet   int64   `json:"workingset"`
+	Threads      int32   `json:"threads"`
+	Handles      int32   `json:"handles"`
+}
+
+// CommandProcMonWatchData asks for a process to be sampled on behalf of a block. CreateTime (Unix ms) tells the
+// process apart from a later one that got the same pid; 0 accepts whichever process has the pid now.
+type CommandProcMonWatchData struct {
+	BlockId    string `json:"blockid"`
+	Pid        int32  `json:"pid"`
+	CreateTime int64  `json:"createtime,omitempty"`
+}
+
+type ProcMonStatus struct {
+	Pid        int32  `json:"pid"`
+	CreateTime int64  `json:"createtime"`
+	Name       string `json:"name,omitempty"`
+	Exited     bool   `json:"exited,omitempty"`
+}
+
+// CommandProcMonListData lists the processes on the machine, and for each of BlockIds (terminal blocks) its shell
+// and the shell's descendants.
+type CommandProcMonListData struct {
+	BlockIds []string `json:"blockids,omitempty"`
+}
+
+type ProcMonProcess struct {
+	Pid        int32  `json:"pid"`
+	Ppid       int32  `json:"ppid"`
+	Name       string `json:"name"`
+	CreateTime int64  `json:"createtime"`
+	CmdLine    string `json:"cmdline,omitempty"`
+	// depth below the shell, for a process listed under a terminal
+	Depth int `json:"depth,omitempty"`
+}
+
+// ProcMonTermProcs is a terminal's shell followed by its descendants, depth first.
+type ProcMonTermProcs struct {
+	BlockId   string           `json:"blockid"`
+	ShellPid  int32            `json:"shellpid,omitempty"`
+	Error     string           `json:"error,omitempty"`
+	Processes []ProcMonProcess `json:"processes,omitempty"`
+}
+
+type ProcMonListResponse struct {
+	Terms     []ProcMonTermProcs `json:"terms"`
+	Processes []ProcMonProcess   `json:"processes"`
 }

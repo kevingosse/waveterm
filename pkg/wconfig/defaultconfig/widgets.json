@@ -41,6 +41,17 @@
             }
         }
     },
+    "defwidget@procmon": {
+        "display:order": -1.5,
+        "icon": "monitor-waveform",
+        "label": "process",
+        "description": "Monitor one process: CPU, memory, threads, handles",
+        "blockdef": {
+            "meta": {
+                "view": "procmon"
+            }
+        }
+    },
     "defwidget@processviewer": {
         "display:order": -1,
         "icon": "list-tree",

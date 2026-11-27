@@ -231,6 +231,14 @@ older build takes 0.73 s once installed. The tab has been waiting for the shell 
 Still to be designed, for agents: what `wsh` can already do (open previews, editors, web views, read scrollback) is
 awkward in places. Addressing blocks is clumsy, and each call costs about 60 ms, nearly all of it process start.
 
+**A process monitor** (the "process" widget, 2026-11-27, asked for by the maintainer): charts of one local process's
+CPU, private bytes, working set, threads and handles, the first two shown by default. Its picker lists, for each
+terminal in the tab, the shell and everything started under it; pointing at a terminal there outlines it in the
+layout. The backend samples (`pkg/procmon`, one `NtQuerySystemInformation` call a second for all watched processes)
+and publishes the samples as persisted events, so the charts keep their history when a tab is unloaded or hidden,
+where its timers are throttled. CPU is a share of the whole machine, as Task Manager counts it; the axis scales to
+the data, so a single busy thread is still readable. Local processes on Windows only, and not under durable shells.
+
 Known small thing: the app never sets a Windows AppUserModelID, so a `wsh notify` toast is attributed to Electron's
 generated id instead of to "Wavelet" with its icon. Fixing it means setting the id in the app and on the Start menu
 shortcut that `ops/apply-staged.ps1` creates. Not checked on screen yet.

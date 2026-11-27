@@ -331,6 +331,18 @@ declare global {
         message: string;
     };
 
+    // wshrpc.CommandProcMonListData
+    type CommandProcMonListData = {
+        blockids?: string[];
+    };
+
+    // wshrpc.CommandProcMonWatchData
+    type CommandProcMonWatchData = {
+        blockid: string;
+        pid: number;
+        createtime?: number;
+    };
+
     // wshrpc.CommandRemoteDisconnectFromJobManagerData
     type CommandRemoteDisconnectFromJobManagerData = {
         jobid: string;
@@ -864,6 +876,11 @@ declare global {
         "graph:numpoints"?: number;
         "graph:metrics"?: string[];
         "sysinfo:type"?: string;
+        "procmon:pid"?: number;
+        "procmon:createtime"?: number;
+        "procmon:name"?: string;
+        "procmon:termblockid"?: string;
+        "procmon:metrics"?: string[];
         "tab:flagcolor"?: string;
         "tab:background"?: string;
         "bg:*"?: boolean;
@@ -951,6 +968,51 @@ declare global {
     type Point = {
         x: number;
         y: number;
+    };
+
+    // wshrpc.ProcMonListResponse
+    type ProcMonListResponse = {
+        terms: ProcMonTermProcs[];
+        processes: ProcMonProcess[];
+    };
+
+    // wshrpc.ProcMonProcess
+    type ProcMonProcess = {
+        pid: number;
+        ppid: number;
+        name: string;
+        createtime: number;
+        cmdline?: string;
+        depth?: number;
+    };
+
+    // wshrpc.ProcMonSample
+    type ProcMonSample = {
+        ts: number;
+        pid: number;
+        createtime: number;
+        exited?: boolean;
+        cpu: number;
+        privatebytes: number;
+        workingset: number;
+        threads: number;
+        handles: number;
+    };
+
+    // wshrpc.ProcMonStatus
+    type ProcMonStatus = {
+        pid: number;
+        createtime: number;
+        name?: string;
+        exited?: boolean;
+    };
+
+    // wshrpc.ProcMonTermProcs
+    type ProcMonTermProcs = {
+        blockid: string;
+        shellpid?: number;
+        error?: string;
+        processes?: ProcMonProcess[];
     };
 
     // wshrpc.ProcessInfo

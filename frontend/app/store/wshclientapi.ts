@@ -546,6 +546,18 @@ export class RpcApiType {
         return client.wshRpcCall("path", data, opts);
     }
 
+    // command "procmonlist" [call]
+    ProcMonListCommand(client: WshClient, data: CommandProcMonListData, opts?: RpcOpts): Promise<ProcMonListResponse> {
+        if (this.mockClient) return this.mockClient.mockWshRpcCall(client, "procmonlist", data, opts);
+        return client.wshRpcCall("procmonlist", data, opts);
+    }
+
+    // command "procmonwatch" [call]
+    ProcMonWatchCommand(client: WshClient, data: CommandProcMonWatchData, opts?: RpcOpts): Promise<ProcMonStatus> {
+        if (this.mockClient) return this.mockClient.mockWshRpcCall(client, "procmonwatch", data, opts);
+        return client.wshRpcCall("procmonwatch", data, opts);
+    }
+
     // command "remotedisconnectfromjobmanager" [call]
     RemoteDisconnectFromJobManagerCommand(client: WshClient, data: CommandRemoteDisconnectFromJobManagerData, opts?: RpcOpts): Promise<void> {
         if (this.mockClient) return this.mockClient.mockWshRpcCall(client, "remotedisconnectfromjobmanager", data, opts);

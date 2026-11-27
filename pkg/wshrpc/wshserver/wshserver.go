@@ -27,6 +27,7 @@ import (
 	"github.com/wavetermdev/waveterm/pkg/genconn"
 	"github.com/wavetermdev/waveterm/pkg/jobcontroller"
 	"github.com/wavetermdev/waveterm/pkg/panichandler"
+	"github.com/wavetermdev/waveterm/pkg/procmon"
 	"github.com/wavetermdev/waveterm/pkg/remote"
 	"github.com/wavetermdev/waveterm/pkg/remote/conncontroller"
 	"github.com/wavetermdev/waveterm/pkg/remote/fileshare/wshfs"
@@ -490,6 +491,14 @@ func (ws *WshServer) EventUnsubAllCommand(ctx context.Context) error {
 func (ws *WshServer) EventReadHistoryCommand(ctx context.Context, data wshrpc.CommandEventReadHistoryData) ([]*wps.WaveEvent, error) {
 	events := wps.Broker.ReadEventHistory(data.Event, data.Scope, data.MaxItems)
 	return events, nil
+}
+
+func (ws *WshServer) ProcMonWatchCommand(ctx context.Context, data wshrpc.CommandProcMonWatchData) (*wshrpc.ProcMonStatus, error) {
+	return procmon.Watch(ctx, data)
+}
+
+func (ws *WshServer) ProcMonListCommand(ctx context.Context, data wshrpc.CommandProcMonListData) (*wshrpc.ProcMonListResponse, error) {
+	return procmon.List(ctx, data)
 }
 
 func (ws *WshServer) SetConfigCommand(ctx context.Context, data wshrpc.MetaSettingsType) error {

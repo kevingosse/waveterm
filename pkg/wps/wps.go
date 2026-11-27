@@ -1,5 +1,6 @@
 // Copyright 2025, Command Line Inc.
 // SPDX-License-Identifier: Apache-2.0
+// Modified by the Wavelet fork; modifications Copyright 2026, Wavelet contributors.
 
 // wave pubsub system
 package wps
@@ -190,6 +191,13 @@ func (b *BrokerType) ReadEventHistory(eventType string, scope string, maxItems i
 	rtn := make([]*WaveEvent, maxItems)
 	copy(rtn, pe.Events[len(pe.Events)-maxItems:])
 	return rtn
+}
+
+// ClearEventHistory drops the events persisted for one scope, for a scope that will not be read again.
+func (b *BrokerType) ClearEventHistory(eventType string, scope string) {
+	b.Lock.Lock()
+	defer b.Lock.Unlock()
+	delete(b.PersistMap, persistKey{Event: eventType, Scope: scope})
 }
 
 func (b *BrokerType) persistEvent(event WaveEvent) {

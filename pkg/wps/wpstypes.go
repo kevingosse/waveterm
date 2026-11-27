@@ -29,6 +29,7 @@ const (
 	Event_WorkspaceUpdate  = "workspace:update" // type: none
 	Event_BlockJobStatus   = "block:jobstatus"  // type: wshrpc.BlockJobStatusData
 	Event_Badge            = "badge"            // type: baseds.BadgeEvent
+	Event_ProcMon          = "procmon"          // type: wshrpc.ProcMonSample
 )
 
 var AllEvents []string = []string{
@@ -45,6 +46,7 @@ var AllEvents []string = []string{
 	Event_WorkspaceUpdate,
 	Event_BlockJobStatus,
 	Event_Badge,
+	Event_ProcMon,
 }
 
 type WaveEvent struct {

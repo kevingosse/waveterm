@@ -1,5 +1,6 @@
 // Copyright 2025, Command Line Inc.
 // SPDX-License-Identifier: Apache-2.0
+// Modified by the Wavelet fork; modifications Copyright 2026, Wavelet contributors.
 
 package blockcontroller
 
@@ -157,6 +158,32 @@ func (sc *ShellController) WithLock(f func()) {
 	sc.Lock.Lock()
 	defer sc.Lock.Unlock()
 	f()
+}
+
+// GetLocalShellPid returns the pid of the shell (or command) a block runs, when it runs on this machine.
+func GetLocalShellPid(blockId string) (int32, error) {
+	controller := getController(blockId)
+	if controller == nil {
+		return 0, fmt.Errorf("no shell is running")
+	}
+	sc, ok := controller.(*ShellController)
+	if !ok {
+		return 0, fmt.Errorf("not available for durable shells")
+	}
+	return sc.getLocalShellPid()
+}
+
+func (sc *ShellController) getLocalShellPid() (int32, error) {
+	sc.Lock.Lock()
+	defer sc.Lock.Unlock()
+	if sc.ShellProc == nil || sc.ProcStatus != Status_Running {
+		return 0, fmt.Errorf("no shell is running")
+	}
+	cmdWrap, ok := sc.ShellProc.Cmd.(shellexec.CmdWrap)
+	if !ok || !conncontroller.IsLocalConnName(sc.ConnName) || cmdWrap.Cmd.Process == nil {
+		return 0, fmt.Errorf("not a local shell")
+	}
+	return int32(cmdWrap.Cmd.Process.Pid), nil
 }
 
 type RunShellOpts struct {

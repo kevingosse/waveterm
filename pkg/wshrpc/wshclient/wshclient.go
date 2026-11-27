@@ -543,6 +543,18 @@ func PathCommand(w *wshutil.WshRpc, data wshrpc.PathCommandData, opts *wshrpc.Rp
 	return resp, err
 }
 
+// command "procmonlist", wshserver.ProcMonListCommand
+func ProcMonListCommand(w *wshutil.WshRpc, data wshrpc.CommandProcMonListData, opts *wshrpc.RpcOpts) (*wshrpc.ProcMonListResponse, error) {
+	resp, err := sendRpcRequestCallHelper[*wshrpc.ProcMonListResponse](w, "procmonlist", data, opts)
+	return resp, err
+}
+
+// command "procmonwatch", wshserver.ProcMonWatchCommand
+func ProcMonWatchCommand(w *wshutil.WshRpc, data wshrpc.CommandProcMonWatchData, opts *wshrpc.RpcOpts) (*wshrpc.ProcMonStatus, error) {
+	resp, err := sendRpcRequestCallHelper[*wshrpc.ProcMonStatus](w, "procmonwatch", data, opts)
+	return resp, err
+}
+
 // command "remotedisconnectfromjobmanager", wshserver.RemoteDisconnectFromJobManagerCommand
 func RemoteDisconnectFromJobManagerCommand(w *wshutil.WshRpc, data wshrpc.CommandRemoteDisconnectFromJobManagerData, opts *wshrpc.RpcOpts) error {
 	_, err := sendRpcRequestCallHelper[any](w, "remotedisconnectfromjobmanager", data, opts)
