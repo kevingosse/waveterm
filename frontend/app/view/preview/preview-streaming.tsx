@@ -1,5 +1,6 @@
 // Copyright 2025, Command Line Inc.
 // SPDX-License-Identifier: Apache-2.0
+// Modified by the Wavelet fork; modifications Copyright 2026, Wavelet contributors.
 
 import { Button } from "@/app/element/button";
 import { CenteredDiv } from "@/app/element/quickelems";
@@ -46,6 +47,19 @@ function StreamingImagePreview({ url }: { url: string }) {
     );
 }
 
+// A click on a paused <video controls> starts it only once Chromium has waited for a second click. If the element
+// has left the page by then, because its block was closed, it starts all the same, and plays to its end with nothing
+// on screen to stop it. An element without a source cannot start, and gives back what it had buffered at once. The
+// late start still marks it as playing, and Chromium keeps an element in that state for good, so it is paused again.
+function releaseMediaOnUnmount(media: HTMLMediaElement) {
+    return () => {
+        media.pause();
+        media.removeAttribute("src");
+        media.load();
+        media.addEventListener("play", () => media.pause());
+    };
+}
+
 function StreamingPreview({ model }: SpecializedViewProps) {
     useEffect(() => {
         model.refreshCallback = () => {
@@ -72,14 +86,24 @@ function StreamingPreview({ model }: SpecializedViewProps) {
     if (fileInfo.mimetype.startsWith("video/")) {
         return (
             <div className="flex flex-row h-full overflow-hidden items-center justify-center">
-                <video controls src={streamingUrl} className="w-full h-full p-[10px] object-contain" />
+                <video
+                    ref={releaseMediaOnUnmount}
+                    controls
+                    src={streamingUrl}
+                    className="w-full h-full p-[10px] object-contain"
+                />
             </div>
         );
     }
     if (fileInfo.mimetype.startsWith("audio/")) {
         return (
             <div className="flex flex-row h-full overflow-hidden items-center justify-center">
-                <audio controls src={streamingUrl} className="w-full h-full p-[10px] object-contain" />
+                <audio
+                    ref={releaseMediaOnUnmount}
+                    controls
+                    src={streamingUrl}
+                    className="w-full h-full p-[10px] object-contain"
+                />
             </div>
         );
     }
