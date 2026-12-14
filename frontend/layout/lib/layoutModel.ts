@@ -11,8 +11,10 @@ import { splitAtom } from "jotai/utils";
 import { createRef, CSSProperties } from "react";
 import { debounce } from "throttle-debounce";
 import {
+    arrangeArea,
     Box,
     BoxEdges,
+    cascadeRects,
     collectSnapLines,
     findFreeRect,
     findLinkedBoxes,
@@ -23,6 +25,7 @@ import {
     placeNewFloat,
     resizeBox,
     resizeLimits,
+    sideBySideRects,
     SnapLines,
     snapMove,
     SnapZone,
@@ -1324,6 +1327,29 @@ export class LayoutModel {
             this.treeState.tileRect = undefined;
         }
         this.addFloatingNode(node, rect, true);
+        this.commitTreeState();
+    }
+
+    /**
+     * Puts the floating blocks back in order, where floating blocks go: stacked like a staircase so that every header
+     * shows, or side by side so that nothing is covered. The stacking order stays as it is.
+     */
+    arrangeFloatingNodes(how: "cascade" | "sidebyside") {
+        const floats = this.treeState.floatingNodes ?? [];
+        if (floats.length == 0) {
+            return;
+        }
+        if (this.getFloatingNode(this.magnifiedNodeId)) {
+            this.magnifyNodeToggle(this.magnifiedNodeId, false);
+        }
+        const container = this.getContainerRect();
+        const tileRect = this.treeState.rootNode != null ? this.getTileRectPx(container) : undefined;
+        const area = arrangeArea(container, tileRect, how === "sidebyside");
+        const rects = how === "sidebyside" ? sideBySideRects(area, floats.length) : cascadeRects(area, floats.length);
+        floats.forEach((float, idx) => {
+            float.rect = toFractions(rects[idx], container);
+        });
+        this.treeState.floatingNodes = [...floats];
         this.commitTreeState();
     }
 

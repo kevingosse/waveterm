@@ -19,13 +19,21 @@ import "./tab.scss";
 import { buildTabContextMenu } from "./tabcontextmenu";
 
 export type TabEnv = WaveEnvSubset<{
+    electron: {
+        setActiveTab: WaveEnv["electron"]["setActiveTab"];
+    };
     rpc: {
+        SetBlockFocusCommand: WaveEnv["rpc"]["SetBlockFocusCommand"];
         SetConfigCommand: WaveEnv["rpc"]["SetConfigCommand"];
         SetMetaCommand: WaveEnv["rpc"]["SetMetaCommand"];
         UpdateTabNameCommand: WaveEnv["rpc"]["UpdateTabNameCommand"];
     };
     atoms: {
         fullConfigAtom: WaveEnv["atoms"]["fullConfigAtom"];
+        staticTabId: WaveEnv["atoms"]["staticTabId"];
+    };
+    services: {
+        object: WaveEnv["services"]["object"];
     };
     wos: WaveEnv["wos"];
     getSettingsKeyAtom: WaveEnv["getSettingsKeyAtom"];
@@ -278,8 +286,12 @@ const TabInner = forwardRef<HTMLDivElement, TabProps>((props, ref) => {
     const handleContextMenu = useCallback(
         (e: React.MouseEvent<HTMLDivElement, MouseEvent>) => {
             e.preventDefault();
-            const menu = buildTabContextMenu(id, renameRef, onClose, env);
-            env.showContextMenu(menu, e);
+            // the menu is shown a moment later, when the tab's blocks are known: by then the event has gone on
+            e.stopPropagation();
+            fireAndForget(async () => {
+                const menu = await buildTabContextMenu(id, renameRef, onClose, env);
+                env.showContextMenu(menu, e);
+            });
         },
         [id, onClose, env]
     );

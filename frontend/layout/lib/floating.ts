@@ -219,9 +219,24 @@ function isWorthStackingOn(rect: Dimensions, container: Dimensions): boolean {
 }
 
 /**
+ * Whether a rectangle put on top of a floating block would leave too little of that block's header in view to tell
+ * what it is, bring it forward or close it.
+ */
+function hidesHeader(rect: Dimensions, under: Dimensions): boolean {
+    const headerMiddle = under.top + CascadeOffsetPx / 2;
+    if (rect.top > headerMiddle || bottomOf(rect) < headerMiddle) {
+        return false;
+    }
+    const shownLeft = Math.max(0, rect.left - under.left);
+    const shownRight = Math.max(0, rightOf(under) - rightOf(rect));
+    return shownLeft + shownRight < ReachableWidthPx;
+}
+
+/**
  * Where a new floating block opens: in the largest empty space, if one is worth using; otherwise on top of what is
  * there. That is on the floating block it is asked to stack on, or else where the last one was, or else in the
- * middle. It is stepped off a floating block it would hide.
+ * middle. It is stepped off the floating blocks whose header it would hide, wherever they are underneath it: one
+ * that lost its header could not be told from the block on top of it.
  *
  * Where the last one was does not count while there is empty space: it may have been a block of another kind, in a
  * corner, and a document would open in that corner with half the tab free.
@@ -247,14 +262,91 @@ export function placeNewFloat(
         stackOn = undefined;
     }
     let rect = stackOn ?? lastRect ?? defaultFloatRect(container);
-    for (let step = 0; step < MaxCascadeSteps && floats.some((f) => sameCorner(f, rect)); step++) {
-        const next = cascadeFrom(rect);
-        if (next === rect) {
+    // when no step clears every header, the place that hides the fewest wins, and of those the largest
+    let best = rect;
+    let bestHidden = Infinity;
+    for (let step = 0; step <= MaxCascadeSteps; step++) {
+        const candidate = rect;
+        const hidden = floats.filter((f) => sameCorner(f, candidate) || hidesHeader(candidate, f)).length;
+        if (hidden < bestHidden) {
+            best = candidate;
+            bestHidden = hidden;
+        }
+        const next = cascadeFrom(candidate);
+        if (hidden == 0 || next === candidate) {
             break;
         }
         rect = next;
     }
-    return keepReachable(rect, container);
+    return keepReachable(best, container);
+}
+
+/**
+ * The part of the container that floating blocks are arranged in: the empty space beside the tiles, when there is
+ * some worth using. When the tiles fill the container the blocks have to go on top of them: in the middle if they are
+ * stacked, all over them if they are to be seen side by side.
+ *
+ * @param tileRect The area the tiles fill, if there are tiles.
+ */
+export function arrangeArea(container: Dimensions, tileRect: Dimensions, sideBySide: boolean): Dimensions {
+    const free = findFreeRect(container, tileRect != null ? [tileRect] : []);
+    if (free != null) {
+        return free;
+    }
+    return sideBySide ? container : defaultFloatRect(container);
+}
+
+/**
+ * Rectangles for floating blocks stacked like a staircase, bottom one first: each a step down and to the right of
+ * the one underneath, so that every header shows. Once a step would make a block too small, the rest share the last
+ * step.
+ */
+export function cascadeRects(area: Dimensions, count: number): Dimensions[] {
+    const rects: Dimensions[] = [];
+    let rect = area;
+    for (let idx = 0; idx < count; idx++) {
+        rects.push(rect);
+        rect = cascadeFrom(rect);
+    }
+    return rects;
+}
+
+// what a block side by side with others should be shaped like, width over height: a little wider than tall
+const SideBySideAspect = 1.2;
+
+/**
+ * Rectangles for floating blocks laid out side by side in rows, with nothing covered. The number of columns is the
+ * one that gives the blocks the most comfortable shape; a last row that is not full is stretched to the full width.
+ */
+export function sideBySideRects(area: Dimensions, count: number): Dimensions[] {
+    if (count <= 0) {
+        return [];
+    }
+    let cols = 1;
+    let bestScore = Infinity;
+    for (let tryCols = 1; tryCols <= count; tryCols++) {
+        const tryRows = Math.ceil(count / tryCols);
+        const aspect = area.width / tryCols / (area.height / tryRows);
+        const score = Math.abs(Math.log(aspect / SideBySideAspect));
+        if (score < bestScore) {
+            cols = tryCols;
+            bestScore = score;
+        }
+    }
+    const rows = Math.ceil(count / cols);
+    const rects: Dimensions[] = [];
+    for (let idx = 0; idx < count; idx++) {
+        const row = Math.floor(idx / cols);
+        const inRow = row == rows - 1 ? count - row * cols : cols;
+        const col = idx - row * cols;
+        rects.push({
+            left: area.left + (area.width * col) / inRow,
+            top: area.top + (area.height * row) / rows,
+            width: area.width / inRow,
+            height: area.height / rows,
+        });
+    }
+    return rects;
 }
 
 /**

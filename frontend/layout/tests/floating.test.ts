@@ -3,6 +3,8 @@
 
 import { assert, test } from "vitest";
 import {
+    arrangeArea,
+    cascadeRects,
     collectSnapLines,
     findFreeRect,
     findLinkedBoxes,
@@ -13,6 +15,7 @@ import {
     placeNewFloat,
     resizeBox,
     resizeLimits,
+    sideBySideRects,
     snapMove,
     splitRect,
     toFractions,
@@ -98,6 +101,77 @@ test("a second floating block is stacked on the first, stepped off it", () => {
         width: 1000,
         height: 800,
     });
+});
+
+test("a new floating block does not hide the header of one that is further down the stack", () => {
+    // the first block fills the space beside the tiles; the second one opened three steps into it, where the last
+    // block had been closed
+    const first = rightHalf;
+    const deep: Dimensions = { left: 1084, top: 84, width: 916, height: 916 };
+    // one step off the first would cover the deep one, header and all: the new block goes below both
+    const placed = placeNewFloat(container, [leftHalf, first, deep], [first, deep], undefined, first);
+    assert.deepEqual(placed, { left: 1112, top: 112, width: 888, height: 888 });
+    // a block that still shows enough of its header beside the new one is not in the way
+    const wide: Dimensions = { left: 900, top: 28, width: 1100, height: 400 };
+    assert.deepEqual(placeNewFloat(container, [leftHalf, first, wide], [first, wide], undefined, first), {
+        left: 1028,
+        top: 28,
+        width: 972,
+        height: 972,
+    });
+    // a small block that no step uncovers costs the new one nothing of its size
+    const small: Dimensions = { left: 1400, top: 500, width: 300, height: 200 };
+    assert.deepEqual(placeNewFloat(container, [container, small], [small]), {
+        left: 500,
+        top: 100,
+        width: 1000,
+        height: 800,
+    });
+});
+
+test("floating blocks are arranged beside the tiles, or over them when the tiles leave no room", () => {
+    assert.deepEqual(arrangeArea(container, leftHalf, false), rightHalf);
+    assert.deepEqual(arrangeArea(container, leftHalf, true), rightHalf);
+    assert.deepEqual(arrangeArea(container, undefined, true), container);
+    // tiles everywhere: a stack goes in the middle, blocks side by side need all of it
+    assert.deepEqual(arrangeArea(container, container, false), { left: 500, top: 100, width: 1000, height: 800 });
+    assert.deepEqual(arrangeArea(container, container, true), container);
+});
+
+test("cascaded floating blocks each show their header", () => {
+    assert.deepEqual(cascadeRects(rightHalf, 3), [
+        rightHalf,
+        { left: 1028, top: 28, width: 972, height: 972 },
+        { left: 1056, top: 56, width: 944, height: 944 },
+    ]);
+    // blocks that would get too small share the last step
+    const flat: Dimensions = { left: 0, top: 0, width: 600, height: 150 };
+    const rects = cascadeRects(flat, 4);
+    assert.deepEqual(rects[1], { left: 28, top: 28, width: 572, height: 122 });
+    assert.deepEqual(rects[2], rects[1]);
+    assert.deepEqual(rects[3], rects[1]);
+});
+
+test("floating blocks side by side cover the area without overlapping", () => {
+    assert.deepEqual(sideBySideRects(rightHalf, 0), []);
+    assert.deepEqual(sideBySideRects(rightHalf, 1), [rightHalf]);
+    // a tall area: two blocks go one above the other
+    assert.deepEqual(sideBySideRects(rightHalf, 2), [
+        { left: 1000, top: 0, width: 1000, height: 500 },
+        { left: 1000, top: 500, width: 1000, height: 500 },
+    ]);
+    // a wide area: next to each other
+    assert.deepEqual(sideBySideRects(container, 2), [leftHalf, rightHalf]);
+    // three in a tall area: two columns, and the one left over takes the whole second row
+    assert.deepEqual(sideBySideRects(rightHalf, 3), [
+        { left: 1000, top: 0, width: 500, height: 500 },
+        { left: 1500, top: 0, width: 500, height: 500 },
+        { left: 1000, top: 500, width: 1000, height: 500 },
+    ]);
+    const six = sideBySideRects(container, 6);
+    assert.equal(six.length, 6);
+    const area = six.reduce((sum, rect) => sum + rect.width * rect.height, 0);
+    assert.closeTo(area, container.width * container.height, 0.001);
 });
 
 test("keepReachable leaves the header inside the container", () => {

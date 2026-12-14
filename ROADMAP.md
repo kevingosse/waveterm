@@ -215,7 +215,11 @@ Known gaps, in the order they are likely to matter:
 - `wsh view` of a file that is already open opens it a second time instead of bringing it forward, and `wsh` has no
   way to ask for a tile or for a place.
 - A floating block is docked by menu, to where the tree puts new tiles, not by dragging it to where it should go.
-- A floating block that is completely covered by another can only be reached by its number (Ctrl+Shift+digit).
+- A floating block that is completely covered by another can only be reached from the tab's menu or by its number
+  (Ctrl+Shift+digit).
+- A new floating block is not stacked on the block that has the focus, on the idea that this is the terminal that
+  asked for it. After `wsh view` it is the document opened before that has the focus, so a run of documents can end
+  up in two stacks. The layout would have to be told which block asked.
 - Nothing can be moved or snapped from the keyboard.
 - Going back to a build from before this (`ops/rollback.ps1`) closes the floating blocks: that build takes blocks
   that are not in the tree for orphans and deletes them.
@@ -238,6 +242,20 @@ layout. The backend samples (`pkg/procmon`, one `NtQuerySystemInformation` call 
 and publishes the samples as persisted events, so the charts keep their history when a tab is unloaded or hidden,
 where its timers are throttled. CPU is a share of the whole machine, as Task Manager counts it; the axis scales to
 the data, so a single busy thread is still readable. Local processes on Windows only, and not under durable shells.
+
+**Finding blocks again** (2026-12-14). A stack of documents opened by an agent could hide one of its own: a new
+floating block was only stepped off a block in the very same place, and one a few steps further down the stack
+disappeared under it, header and all. A new block now steps past every header it would cover. The tab's menu (a
+right-click on its title) lists the tab's blocks by their numbers; choosing one brings it forward, and its tab with
+it. For the tab that is showing, the same menu puts the floating blocks back in order: as a staircase, or side by
+side in the space they have, with nothing covered.
+
+What led there was a sound without a source. A video that was clicked and then closed within a third of a second
+went on playing after its block was gone, to its end: Chromium starts a clicked video only once it has waited for a
+second click, and by then the element had left the page, where nothing pauses it any more. In a stack, the video of
+the next block is what lies under the pointer after each close. A preview's video or audio now gives up its source
+when it leaves the page. Closing a web block and closing a tab were checked on the same occasion: both take their
+pages with them.
 
 Known small thing: the app never sets a Windows AppUserModelID, so a `wsh notify` toast is attributed to Electron's
 generated id instead of to "Wavelet" with its icon. Fixing it means setting the id in the app and on the Start menu
