@@ -44,6 +44,9 @@ Nothing counts as working until it has been seen working in the app.
    `globalAtoms`, `RpcApi`, `TabRpcClient`, `WOS` and, for the most recently created terminal, `window.term`. Native
    context menus cannot be driven; in a dev instance, `(await import('/frontend/app/store/global.ts'))
    .getBlockComponentModel(blockId).viewModel.getSettingsMenuItems()` gives the items, whose `click` can be called.
+   Once source files have been edited under a running dev instance, such an `import()` can return a copy of the
+   module that the app is not using, with singletons of its own: import the address the page loaded instead, which
+   `performance.getEntriesByType('resource')` lists with its `?t=` suffix.
    Saving a file under `ops/` reloads a dev instance's page.
 4. For anything that affects startup or the shell, measure before and after: `node ops/measure-prompt.mjs` (a new
    terminal block in a running instance) and `node ops/measure-startup.mjs` (cold starts of a packaged build; pass
