@@ -218,7 +218,13 @@ async function main() {
         try {
             for (const chord of chords) {
                 const event = parseChord(chord);
-                await client.send("Input.dispatchKeyEvent", { type: "rawKeyDown", ...event });
+                // A focused button is pressed, and a form submitted, by the character that Enter types, not by the
+                // key going down. "keyDown" with a text sends both, as a keyboard does.
+                const typesReturn = event.key === "Enter" && (event.modifiers & 7) === 0;
+                const down = typesReturn
+                    ? { type: "keyDown", ...event, text: "\r", unmodifiedText: "\r" }
+                    : { type: "rawKeyDown", ...event };
+                await client.send("Input.dispatchKeyEvent", down);
                 await client.send("Input.dispatchKeyEvent", { type: "keyUp", ...event });
             }
         } finally {
