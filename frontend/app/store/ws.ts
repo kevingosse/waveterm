@@ -11,7 +11,9 @@ const AuthKeyHeader = "X-AuthKey";
 const dlog = debug("wave:ws");
 
 const WarnWebSocketSendSize = 1024 * 1024; // 1MB
-const MaxWebSocketSendSize = 5 * 1024 * 1024; // 5MB
+// The backend reads messages up to this size (wsMaxMessageSize in pkg/web/ws.go). At 5 MB, as upstream had it, a
+// pasted image of 3.9 MB no longer fitted once encoded as base64.
+const MaxWebSocketSendSize = 10 * 1024 * 1024;
 const reconnectHandlers: (() => void)[] = [];
 const StableConnTime = 2000;
 
@@ -210,12 +212,27 @@ class WSControl {
         const byteSize = new Blob([msg]).size;
         if (byteSize > MaxWebSocketSendSize) {
             console.log("ws message too large", byteSize, data.wscommand, msg.substring(0, 100));
+            this.failRequest(
+                data,
+                `message too large to send (${byteSize} bytes, the limit is ${MaxWebSocketSendSize})`
+            );
             return;
         }
         if (byteSize > WarnWebSocketSendSize) {
             console.log("ws message large", byteSize, data.wscommand, msg.substring(0, 100));
         }
         this.wsConn.send(msg);
+    }
+
+    // A request that is never sent is never answered, and an RPC waits for its answer forever unless its caller gave
+    // it a timeout, so it is answered here with the error.
+    failRequest(data: WSCommandType, error: string) {
+        const reqid = data.wscommand === "rpc" ? data.message?.reqid : null;
+        if (reqid == null || this.messageCallback == null) {
+            return;
+        }
+        // The caller starts listening for the answer only after this send has returned.
+        setTimeout(() => this.messageCallback({ eventtype: "rpc", data: { resid: reqid, error } }), 0);
     }
 
     pushMessage(data: WSCommandType) {

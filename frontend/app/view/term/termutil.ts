@@ -1,5 +1,6 @@
 // Copyright 2025, Command Line Inc.
 // SPDX-License-Identifier: Apache-2.0
+// Modified by the Wavelet fork; modifications Copyright 2026, Wavelet contributors.
 
 export const DefaultTermTheme = "default-dark";
 import { RpcApi } from "@/app/store/wshclientapi";
@@ -9,6 +10,10 @@ import base64 from "base64-js";
 import { colord } from "colord";
 
 export type GenClipboardItem = { text?: string; image?: Blob };
+
+// Larger images are offered as a smaller copy. Sent as base64, an image of this size fits well within the 10 MB that a
+// websocket message may carry.
+export const MaxPasteImageSize = 5 * 1024 * 1024;
 
 export function trimTerminalSelection(text: string): string {
     return text
@@ -79,9 +84,10 @@ export const MIME_TO_EXT: Record<string, string> = {
  * @throws Error if blob is too large (>5MB) or data URL is invalid
  */
 export async function createTempFileFromBlob(blob: Blob): Promise<string> {
-    // Check size limit (5MB)
-    if (blob.size > 5 * 1024 * 1024) {
-        throw new Error("Image too large (>5MB)");
+    if (blob.size > MaxPasteImageSize) {
+        throw new Error(
+            `the image is ${formatMegabytes(blob.size)}, and the limit is ${formatMegabytes(MaxPasteImageSize)}`
+        );
     }
 
     // Get file extension from MIME type
@@ -111,6 +117,41 @@ export async function createTempFileFromBlob(blob: Blob): Promise<string> {
     });
 
     return tempPath;
+}
+
+export function formatMegabytes(bytes: number): string {
+    return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+}
+
+/**
+ * Re-encodes an image at a smaller size until it is no larger than maxBytes. Screenshots stay PNG, which keeps text
+ * sharp; JPEG and WebP images keep their format.
+ */
+export async function shrinkImageToFit(blob: Blob, maxBytes: number): Promise<Blob> {
+    const type = blob.type === "image/jpeg" || blob.type === "image/webp" ? blob.type : "image/png";
+    const bitmap = await createImageBitmap(blob);
+    try {
+        // An image's encoded size grows about as its pixel count does, so the first guess scales the area by the
+        // ratio of the sizes. Smoothing makes a scaled-down image compress a little worse, hence the margin and the
+        // further attempts.
+        let scale = Math.min(1, Math.sqrt((maxBytes * 0.9) / blob.size));
+        for (let attempt = 0; attempt < 6; attempt++) {
+            const width = Math.max(1, Math.round(bitmap.width * scale));
+            const height = Math.max(1, Math.round(bitmap.height * scale));
+            const canvas = new OffscreenCanvas(width, height);
+            const ctx = canvas.getContext("2d");
+            ctx.imageSmoothingQuality = "high";
+            ctx.drawImage(bitmap, 0, 0, width, height);
+            const shrunk = await canvas.convertToBlob({ type, quality: 0.9 });
+            if (shrunk.size <= maxBytes) {
+                return shrunk;
+            }
+            scale *= 0.8;
+        }
+        throw new Error(`could not make the image smaller than ${formatMegabytes(maxBytes)}`);
+    } finally {
+        bitmap.close();
+    }
 }
 
 /**

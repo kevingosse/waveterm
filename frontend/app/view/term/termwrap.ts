@@ -4,6 +4,7 @@
 
 import type { BlockNodeModel } from "@/app/block/blocktypes";
 import { setBadge } from "@/app/store/badge";
+import { modalsModel } from "@/app/store/modalmodel";
 import { getFileSubject } from "@/app/store/wps";
 import { RpcApi } from "@/app/store/wshclientapi";
 import { TabRpcClient } from "@/app/store/wshrpcutil";
@@ -41,12 +42,19 @@ import {
     bufferLinesToText,
     createTempFileFromBlob,
     extractAllClipboardData,
+    formatMegabytes,
+    MaxPasteImageSize,
     normalizeCursorStyle,
     quoteForPosixShell,
+    shrinkImageToFit,
     trimTerminalSelection,
 } from "./termutil";
 
 const dlog = debug("wave:termwrap");
+
+function showPasteError(err: any) {
+    modalsModel.pushModal("MessageModal", { children: `Could not paste: ${err?.message ?? String(err)}` });
+}
 
 const TermFileName = "term";
 const TermCacheFileName = "cache:term:full";
@@ -618,7 +626,9 @@ export class TermWrap {
             const clipboardData = await extractAllClipboardData(e);
             let firstImage = true;
             for (const data of clipboardData) {
-                if (data.image && SupportsImageInput) {
+                if (data.image && SupportsImageInput && data.image.size > MaxPasteImageSize) {
+                    this.offerSmallerImage(data.image);
+                } else if (data.image && SupportsImageInput) {
                     if (!firstImage) {
                         await new Promise((r) => setTimeout(r, 150));
                     }
@@ -632,11 +642,32 @@ export class TermWrap {
             }
         } catch (err) {
             console.error("Paste error:", err);
+            showPasteError(err);
         } finally {
             setTimeout(() => {
                 this.pasteActive = false;
             }, 30);
         }
+    }
+
+    offerSmallerImage(image: Blob) {
+        modalsModel.pushModal("ConfirmModal", {
+            message:
+                `This image is ${formatMegabytes(image.size)}, and an image pasted into a terminal can be at most ` +
+                `${formatMegabytes(MaxPasteImageSize)}. Paste a scaled-down copy instead?`,
+            okLabel: "Paste smaller copy",
+            onOk: () =>
+                fireAndForget(async () => {
+                    try {
+                        const smaller = await shrinkImageToFit(image, MaxPasteImageSize);
+                        const tempPath = await createTempFileFromBlob(smaller);
+                        this.terminal.paste(tempPath + " ");
+                    } catch (err) {
+                        console.error("Paste error:", err);
+                        showPasteError(err);
+                    }
+                }),
+        });
     }
 
     getScrollbackContent(): string {
