@@ -11,7 +11,7 @@ import { colord } from "colord";
 
 export type GenClipboardItem = { text?: string; image?: Blob };
 
-// Larger images are offered as a smaller copy. Sent as base64, an image of this size fits well within the 10 MB that a
+// Larger images are pasted as a smaller copy. Sent as base64, an image of this size fits well within the 10 MB that a
 // websocket message may carry.
 export const MaxPasteImageSize = 5 * 1024 * 1024;
 
