@@ -881,6 +881,7 @@ declare global {
         "procmon:name"?: string;
         "procmon:termblockid"?: string;
         "procmon:metrics"?: string[];
+        "procmon:cpuscale"?: string;
         "tab:flagcolor"?: string;
         "tab:background"?: string;
         "bg:*"?: boolean;
@@ -1005,6 +1006,7 @@ declare global {
         createtime: number;
         name?: string;
         exited?: boolean;
+        numcpu: number;
     };
 
     // wshrpc.ProcMonTermProcs

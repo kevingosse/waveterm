@@ -80,6 +80,7 @@ const (
 	MetaKey_ProcMonName                      = "procmon:name"
 	MetaKey_ProcMonTermBlockId               = "procmon:termblockid"
 	MetaKey_ProcMonMetrics                   = "procmon:metrics"
+	MetaKey_ProcMonCpuScale                  = "procmon:cpuscale"
 
 	MetaKey_TabFlagColor                     = "tab:flagcolor"
 	MetaKey_TabBackground                    = "tab:background"

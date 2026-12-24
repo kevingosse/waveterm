@@ -76,8 +76,20 @@ func blockScope(blockId string) string {
 	return waveobj.MakeORef(waveobj.OType_Block, blockId).String()
 }
 
+// numCPU is what a sample's CPU percentage is relative to. Clients turn it into a percentage of one processor with the
+// number they get from here, which has to be the same one.
+func numCPU() int {
+	return max(runtime.NumCPU(), 1)
+}
+
 func (w *watch) status() *wshrpc.ProcMonStatus {
-	return &wshrpc.ProcMonStatus{Pid: w.pid, CreateTime: w.createTime, Name: w.name, Exited: w.exited}
+	return &wshrpc.ProcMonStatus{
+		Pid:        w.pid,
+		CreateTime: w.createTime,
+		Name:       w.name,
+		Exited:     w.exited,
+		NumCpu:     numCPU(),
+	}
 }
 
 // Watch makes data.BlockId monitor a process, replacing what it monitored before. Asking again for the process a
@@ -101,7 +113,12 @@ func Watch(ctx context.Context, data wshrpc.CommandProcMonWatchData) (*wshrpc.Pr
 		if mon.removeWatch(data.BlockId) {
 			wps.Broker.ClearEventHistory(wps.Event_ProcMon, blockScope(data.BlockId))
 		}
-		return &wshrpc.ProcMonStatus{Pid: data.Pid, CreateTime: data.CreateTime, Exited: true}, nil
+		return &wshrpc.ProcMonStatus{
+			Pid:        data.Pid,
+			CreateTime: data.CreateTime,
+			Exited:     true,
+			NumCpu:     numCPU(),
+		}, nil
 	}
 	w := &watch{
 		blockId:     data.BlockId,
@@ -157,14 +174,13 @@ func (m *monitor) run() {
 		defer m.lock.Unlock()
 		m.running = false
 	}()
-	numCPU := float64(max(runtime.NumCPU(), 1))
 	for {
 		time.Sleep(SampleInterval)
 		procs, err := procinfo.ReadSystemProcesses()
 		if err != nil {
 			log.Printf("procmon: %v\n", err)
 		}
-		events, keepRunning := m.sample(procs, time.Now(), numCPU)
+		events, keepRunning := m.sample(procs, time.Now(), float64(numCPU()))
 		for _, event := range events {
 			wps.Broker.Publish(event)
 		}

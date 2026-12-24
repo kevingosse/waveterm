@@ -243,6 +243,26 @@ and publishes the samples as persisted events, so the charts keep their history 
 where its timers are throttled. CPU is a share of the whole machine, as Task Manager counts it; the axis scales to
 the data, so a single busy thread is still readable. Local processes on Windows only, and not under durable shells.
 
+**CPU counted in cores** (2026-12-24). On a machine with 32 logical processors, a thread that never pauses is 3% of
+it, and nothing about 3% says that a core is in full use. The CPU chart of the process monitor can count one core as
+100% instead: a click on the words beside the value switches, and the block remembers it (`procmon:cpuscale`). The
+gridlines are whole cores then, so three such threads draw their line along the third.
+
+The maintainer's first idea was a chart per processor. It was not built, for two reasons:
+
+- Windows does not tell an ordinary process which processors another one ran on. The process snapshot has times per
+  process and per thread, no more. `NtCreateProfileEx` does sample another process without elevation, and accurately,
+  but `NtStartProfile` refuses every set of processors other than all of them, and a sample does not say which one it
+  was taken on. ETW's context switch events do say, but recording them takes administrator rights; being in the
+  Performance Log Users group is not enough.
+- It would not show a core in full use. Windows keeps moving a busy thread from one processor to another. Measured
+  with the machine in ordinary use: a thread that spun for 22 seconds ran on 23 of the 32 processors in an average
+  second, the busiest of them was a quarter used (median), and none ever reached 95%. Of the 88 processor-seconds
+  that four such threads used in the same time, one was on a processor they kept at 95% or more.
+
+What stays at 100% is the thread, not the processor. If more detail is wanted, a chart per thread is the one that
+would show it, and the snapshot that is taken every second already contains the threads' times.
+
 **Finding blocks again** (2026-12-14). A stack of documents opened by an agent could hide one of its own: a new
 floating block was only stepped off a block in the very same place, and one a few steps further down the stack
 disappeared under it, header and all. A new block now steps past every header it would cover. The tab's menu (a

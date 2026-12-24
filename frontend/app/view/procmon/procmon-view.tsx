@@ -9,7 +9,7 @@ import * as htl from "htl";
 import { useAtomValue } from "jotai";
 import * as React from "react";
 import { ProcMonMetrics, type MetricDef, type ProcMonDataItem, type ProcMonViewModel } from "./procmon";
-import { formatMetric, getByteUnit } from "./procmon-format";
+import { formatMetric, getByteUnit, getCoreAxis } from "./procmon-format";
 import { MetricsPopover } from "./procmon-metrics";
 import { ProcMonPicker } from "./procmon-picker";
 
@@ -41,6 +41,8 @@ function ProcMonCharts({ model, blockId }: ProcMonViewProps) {
     const metrics = useAtomValue(model.metrics);
     const numPoints = useAtomValue(model.numPoints);
     const procName = useAtomValue(model.procName);
+    const cpuScale = useAtomValue(model.cpuScale);
+    const numCpu = useAtomValue(model.numCpuAtom);
     const defs = ProcMonMetrics.filter((def) => metrics.includes(def.key));
     return (
         <div className="flex flex-col w-full h-full min-h-0 overflow-hidden">
@@ -69,10 +71,38 @@ function ProcMonCharts({ model, blockId }: ProcMonViewProps) {
                 })}
             >
                 {defs.map((def) => (
-                    <MetricChart key={def.key} def={def} data={data} numPoints={numPoints} blockId={blockId} />
+                    <MetricChart
+                        key={def.key}
+                        def={def}
+                        data={data}
+                        numPoints={numPoints}
+                        blockId={blockId}
+                        numCores={def.key == "cpu" && cpuScale == "core" ? numCpu : null}
+                        caption={def.key == "cpu" ? <CpuScaleToggle model={model} /> : null}
+                    />
                 ))}
             </div>
         </div>
+    );
+}
+
+// Says what the CPU percentage next to it is a percentage of, and switches that when clicked.
+function CpuScaleToggle({ model }: { model: ProcMonViewModel }) {
+    const cpuScale = useAtomValue(model.cpuScale);
+    const numCpu = useAtomValue(model.numCpuAtom);
+    const isPerCore = cpuScale == "core";
+    return (
+        <button
+            className="min-w-0 truncate text-muted underline decoration-dotted underline-offset-2 hover:text-primary transition-colors cursor-pointer"
+            title={
+                isPerCore
+                    ? `100% is one logical processor fully used, ${numCpu * 100}% all ${numCpu}. Click for the share of the whole machine.`
+                    : `100% is all ${numCpu} logical processors fully used. Click to count one of them as 100%.`
+            }
+            onClick={() => model.setCpuScale(isPerCore ? "machine" : "core")}
+        >
+            {isPerCore ? "of one core" : "of the machine"}
+        </button>
     );
 }
 
@@ -81,9 +111,12 @@ type MetricChartProps = {
     data: ProcMonDataItem[];
     numPoints: number;
     blockId: string;
+    // set to draw a share of the machine as a share of one of its cores
+    numCores: number;
+    caption: React.ReactNode;
 };
 
-function MetricChart({ def, data, numPoints, blockId }: MetricChartProps) {
+function MetricChart({ def, data, numPoints, blockId, numCores, caption }: MetricChartProps) {
     const containerRef = React.useRef<HTMLDivElement>(null);
     const domRect = useDimensionsWithExistingRef(containerRef, 100);
     const width = domRect?.width ?? 0;
@@ -92,14 +125,15 @@ function MetricChart({ def, data, numPoints, blockId }: MetricChartProps) {
     const maxX = last?.ts ?? Date.now();
     const minX = maxX - numPoints * 1000;
     const visible = data.filter((item) => item.ts >= minX);
+    const valueOf = (item: ProcMonDataItem) => item[def.key] * (numCores ?? 1);
     let maxValue = 0;
     for (const item of visible) {
-        maxValue = Math.max(maxValue, item[def.key]);
+        maxValue = Math.max(maxValue, valueOf(item));
     }
     const axisMax = Math.max(maxValue * 1.1, MinAxisMax[def.kind]);
     // bytes are drawn in one unit for the whole chart, so that the axis gets round numbers of it
     const unit = def.kind == "bytes" ? getByteUnit(axisMax) : { divisor: 1, suffix: "" };
-    const yOf = (item: ProcMonDataItem) => item[def.key] / unit.divisor;
+    const yOf = (item: ProcMonDataItem) => valueOf(item) / unit.divisor;
     const gradientId = `procmon-gradient-${blockId}-${def.key}`;
 
     React.useEffect(() => {
@@ -107,6 +141,8 @@ function MetricChart({ def, data, numPoints, blockId }: MetricChartProps) {
         if (container == null || width <= 0 || height <= 0) {
             return;
         }
+        const coreAxis =
+            numCores == null ? null : getCoreAxis(maxValue, numCores, Math.max(2, Math.floor(height / 40)));
         const plot = Plot.plot({
             width,
             height,
@@ -123,11 +159,11 @@ function MetricChart({ def, data, numPoints, blockId }: MetricChartProps) {
                 tickFormat: (d) => dayjs(d).format("HH:mm:ss"),
             },
             y: {
-                domain: [0, axisMax / unit.divisor],
-                nice: true,
+                domain: [0, coreAxis?.max ?? axisMax / unit.divisor],
+                nice: coreAxis == null,
                 grid: true,
                 label: null,
-                ticks: Math.max(2, Math.floor(height / 70)),
+                ticks: coreAxis?.ticks ?? Math.max(2, Math.floor(height / 70)),
                 tickFormat: (d) => (def.kind == "bytes" ? `${d} ${unit.suffix}` : def.kind == "percent" ? `${d}%` : `${d}`),
             },
             marks: [
@@ -153,11 +189,12 @@ function MetricChart({ def, data, numPoints, blockId }: MetricChartProps) {
                         x: "ts",
                         y: yOf,
                         fill: "var(--main-bg-color)",
-                        anchor: "bottom",
+                        // above the point, unless it would be cut off there: the newest sample is at the right edge
+                        preferredAnchor: "bottom",
                         dy: -8,
                         textPadding: 3,
                         title: (item: ProcMonDataItem) =>
-                            `${dayjs(item.ts).format("HH:mm:ss")}  ${formatMetric(def.kind, item[def.key])}`,
+                            `${dayjs(item.ts).format("HH:mm:ss")}  ${formatMetric(def.kind, valueOf(item))}`,
                     })
                 ),
             ],
@@ -176,8 +213,9 @@ function MetricChart({ def, data, numPoints, blockId }: MetricChartProps) {
             <div className="shrink-0 flex items-baseline gap-2 px-1 text-xs">
                 <span className="text-secondary">{def.label}</span>
                 <span className="font-mono" style={{ color: def.color }}>
-                    {last == null ? "" : formatMetric(def.kind, last[def.key])}
+                    {last == null ? "" : formatMetric(def.kind, valueOf(last))}
                 </span>
+                {last != null && caption}
             </div>
             <div ref={containerRef} className="relative flex-1 min-h-0 overflow-hidden" />
         </div>

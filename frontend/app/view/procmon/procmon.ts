@@ -26,6 +26,7 @@ export type ProcMonEnv = WaveEnvSubset<{
         | "procmon:name"
         | "procmon:termblockid"
         | "procmon:metrics"
+        | "procmon:cpuscale"
         | "graph:numpoints"
     >;
 }>;
@@ -51,6 +52,9 @@ export const ProcMonMetrics: MetricDef[] = [
 ];
 
 const DefaultMetrics: MetricKey[] = ["cpu", "privatebytes"];
+
+// What 100% CPU stands for: every processor of the machine in use, or one of them.
+export type CpuScale = "machine" | "core";
 
 const DefaultNumPoints = 300;
 
@@ -114,6 +118,7 @@ export class ProcMonViewModel implements ViewModel {
     procName: jotai.Atom<string>;
     termBlockId: jotai.Atom<string>;
     metrics: jotai.Atom<MetricKey[]>;
+    cpuScale: jotai.Atom<CpuScale>;
     numPoints: jotai.Atom<number>;
     targetKey: jotai.Atom<string>;
     showPicker: jotai.Atom<boolean>;
@@ -122,6 +127,8 @@ export class ProcMonViewModel implements ViewModel {
     stateAtom = jotai.atom<ProcMonState>("loading") as jotai.PrimitiveAtom<ProcMonState>;
     errorAtom = jotai.atom(null) as jotai.PrimitiveAtom<string>;
     exitedTsAtom = jotai.atom(null) as jotai.PrimitiveAtom<number>;
+    // the number of processors that a sample's CPU percentage is relative to
+    numCpuAtom = jotai.atom(1) as jotai.PrimitiveAtom<number>;
     pickerOpenAtom = jotai.atom(false) as jotai.PrimitiveAtom<boolean>;
     pickerDataAtom = jotai.atom(null) as jotai.PrimitiveAtom<PickerData>;
     pickerErrorAtom = jotai.atom(null) as jotai.PrimitiveAtom<string>;
@@ -152,6 +159,9 @@ export class ProcMonViewModel implements ViewModel {
             ) as MetricKey[];
             return known.length > 0 ? known : DefaultMetrics;
         });
+        this.cpuScale = jotai.atom((get) =>
+            get(this.env.getBlockMetaKeyAtom(blockId, "procmon:cpuscale")) == "core" ? "core" : "machine"
+        );
         this.numPoints = jotai.atom((get) => {
             const numPoints = get(this.env.getBlockMetaKeyAtom(blockId, "graph:numpoints"));
             return numPoints == null || numPoints <= 0 ? DefaultNumPoints : numPoints;
@@ -235,6 +245,7 @@ export class ProcMonViewModel implements ViewModel {
             if (this.disposed || epoch != this.watchEpoch) {
                 return;
             }
+            globalStore.set(this.numCpuAtom, status.numcpu);
             if (createTime == 0 && status.createtime > 0) {
                 // set by hand (wsh setmeta procmon:pid=...): pin it to the process that has the pid now
                 await this.env.rpc.SetMetaCommand(TabRpcClient, {
@@ -431,8 +442,16 @@ export class ProcMonViewModel implements ViewModel {
         this.setMetrics(enabled);
     }
 
+    async setCpuScale(cpuScale: CpuScale) {
+        await this.env.rpc.SetMetaCommand(TabRpcClient, {
+            oref: makeORef("block", this.blockId),
+            meta: { "procmon:cpuscale": cpuScale == "core" ? "core" : null },
+        });
+    }
+
     getSettingsMenuItems(): ContextMenuItem[] {
         const metrics = globalStore.get(this.metrics);
+        const cpuScale = globalStore.get(this.cpuScale);
         const numPoints = globalStore.get(this.numPoints);
         return [
             { label: "Choose Process...", click: () => this.openPicker() },
@@ -445,6 +464,23 @@ export class ProcMonViewModel implements ViewModel {
                     enabled: !(metrics.length == 1 && metrics[0] == def.key),
                     click: () => this.toggleMetric(def.key),
                 })),
+            },
+            {
+                label: "CPU Scale",
+                submenu: [
+                    {
+                        label: "100% = Whole Machine",
+                        type: "radio",
+                        checked: cpuScale == "machine",
+                        click: () => this.setCpuScale("machine"),
+                    },
+                    {
+                        label: "100% = One Core",
+                        type: "radio",
+                        checked: cpuScale == "core",
+                        click: () => this.setCpuScale("core"),
+                    },
+                ],
             },
             {
                 label: "Time Window",

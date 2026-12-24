@@ -4,6 +4,7 @@
 package procmon
 
 import (
+	"math"
 	"os"
 	"os/exec"
 	"runtime"
@@ -95,4 +96,22 @@ func TestListFindsDescendants(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Logf("listed %d processes in %v", len(resp.Processes), time.Since(start))
+}
+
+// The view shows CPU as a share of one core by multiplying a sample with the processor count of the status.
+func TestCpuTimesNumCpuIsShareOfOneCore(t *testing.T) {
+	start := time.Now()
+	w := &watch{blockId: "block", pid: 10, createTime: 1000, lastCpuMs: 500, lastSampled: start}
+	m := &monitor{watches: map[string]*watch{w.blockId: w}}
+	// three threads that never paused in two seconds
+	procs := map[int32]*procinfo.SysProc{10: {Pid: 10, CreateTime: 1000, CpuTimeMs: 6500}}
+	events, alive := m.sample(procs, start.Add(2*time.Second), float64(numCPU()))
+	if !alive || len(events) != 1 {
+		t.Fatalf("got %d events, alive %v", len(events), alive)
+	}
+	sample := events[0].Data.(wshrpc.ProcMonSample)
+	perCore := sample.Cpu * float64(w.status().NumCpu)
+	if math.Abs(perCore-300) > 0.01 {
+		t.Errorf("got %.2f%% of one core, want 300%%", perCore)
+	}
 }

@@ -825,11 +825,14 @@ type CommandProcMonWatchData struct {
 	CreateTime int64  `json:"createtime,omitempty"`
 }
 
+// ProcMonStatus is the process a block monitors. NumCpu is the number of logical processors that ProcMonSample.Cpu
+// counts as 100%.
 type ProcMonStatus struct {
 	Pid        int32  `json:"pid"`
 	CreateTime int64  `json:"createtime"`
 	Name       string `json:"name,omitempty"`
 	Exited     bool   `json:"exited,omitempty"`
+	NumCpu     int    `json:"numcpu"`
 }
 
 // CommandProcMonListData lists the processes on the machine, and for each of BlockIds (terminal blocks) its shell
