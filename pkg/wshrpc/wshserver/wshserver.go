@@ -36,6 +36,7 @@ import (
 	"github.com/wavetermdev/waveterm/pkg/util/envutil"
 	"github.com/wavetermdev/waveterm/pkg/util/shellutil"
 	"github.com/wavetermdev/waveterm/pkg/util/utilfn"
+	"github.com/wavetermdev/waveterm/pkg/util/winrecover"
 	"github.com/wavetermdev/waveterm/pkg/wavebase"
 	"github.com/wavetermdev/waveterm/pkg/wavejwt"
 	"github.com/wavetermdev/waveterm/pkg/waveobj"
@@ -819,6 +820,10 @@ func (ws *WshServer) WaveInfoCommand(ctx context.Context) (*wshrpc.WaveInfoData,
 
 func (ws *WshServer) MacOSVersionCommand(ctx context.Context) (string, error) {
 	return wavebase.ClientMacOSVersion(), nil
+}
+
+func (ws *WshServer) RecoverDisabledWindowCommand(ctx context.Context, hwnd int64) (bool, error) {
+	return winrecover.RecoverDisabledWindow(hwnd)
 }
 
 // BlocksListCommand returns every block visible in the requested

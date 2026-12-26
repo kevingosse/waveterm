@@ -555,6 +555,12 @@ func ProcMonWatchCommand(w *wshutil.WshRpc, data wshrpc.CommandProcMonWatchData,
 	return resp, err
 }
 
+// command "recoverdisabledwindow", wshserver.RecoverDisabledWindowCommand
+func RecoverDisabledWindowCommand(w *wshutil.WshRpc, data int64, opts *wshrpc.RpcOpts) (bool, error) {
+	resp, err := sendRpcRequestCallHelper[bool](w, "recoverdisabledwindow", data, opts)
+	return resp, err
+}
+
 // command "remotedisconnectfromjobmanager", wshserver.RemoteDisconnectFromJobManagerCommand
 func RemoteDisconnectFromJobManagerCommand(w *wshutil.WshRpc, data wshrpc.CommandRemoteDisconnectFromJobManagerData, opts *wshrpc.RpcOpts) error {
 	_, err := sendRpcRequestCallHelper[any](w, "remotedisconnectfromjobmanager", data, opts)

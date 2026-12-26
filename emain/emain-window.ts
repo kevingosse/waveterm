@@ -19,6 +19,9 @@ import { ElectronWshClient } from "./emain-wsh";
 
 const DevInitDiagnosticMs = 5000;
 
+// long enough for a dialog that has disabled its window to appear
+const DisabledRecoverySeconds = 5;
+
 export type WindowOpts = {
     unamePlatform: NodeJS.Platform;
     foregroundWindow?: boolean;
@@ -150,6 +153,7 @@ export class WaveBrowserWindow extends BaseWindow {
     private fullScreenOnShow: boolean;
     // a fullscreen window does not report as maximized, so this is remembered from before it became fullscreen
     private maximizedBelowFullScreen: boolean;
+    private disabledSeconds: number;
 
     constructor(waveWindow: WaveWindow, fullConfig: FullConfigType, opts: WindowOpts) {
         const settings = fullConfig?.settings;
@@ -220,6 +224,7 @@ export class WaveBrowserWindow extends BaseWindow {
         this.maximizeOnShow = waveWindow.ismaximized ?? false;
         this.fullScreenOnShow = (waveWindow.isfullscreen ?? false) || (fullscreenOnLaunch && opts.foregroundWindow);
         this.maximizedBelowFullScreen = this.maximizeOnShow;
+        this.disabledSeconds = 0;
         this.actionQueue = [];
         this.waveWindowId = waveWindow.oid;
         this.workspaceId = waveWindow.workspaceid;
@@ -229,6 +234,7 @@ export class WaveBrowserWindow extends BaseWindow {
                 clearInterval(winBoundsPoller);
                 return;
             }
+            this.recoverIfDisabled();
             if (this.actionQueue.length > 0) {
                 return;
             }
@@ -504,6 +510,27 @@ export class WaveBrowserWindow extends BaseWindow {
                 tabView.webContents.focus();
             }
         }, 30);
+    }
+
+    /**
+     * Called once a second. A dialog of another program can attach itself to this window, which disables it. If that
+     * program is killed, nothing enables the window again and it ignores all input. Focus events cannot be used to
+     * notice this, as clicking a disabled window does not focus it.
+     */
+    private recoverIfDisabled() {
+        if (process.platform !== "win32") {
+            return;
+        }
+        if (this.isEnabled()) {
+            this.disabledSeconds = 0;
+            return;
+        }
+        this.disabledSeconds++;
+        if (this.disabledSeconds % DisabledRecoverySeconds !== 0) {
+            return;
+        }
+        const hwnd = this.getNativeWindowHandle().readUInt32LE(0);
+        fireAndForget(() => RpcApi.RecoverDisabledWindowCommand(ElectronWshClient, hwnd));
     }
 
     private finalizePositioning() {
